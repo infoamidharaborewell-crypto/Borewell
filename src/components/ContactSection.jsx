@@ -297,29 +297,26 @@ export default function ContactSection() {
     setSubmitError('')
 
     try {
-      const response = await fetch(
-        `https://formsubmit.co/ajax/${encodeURIComponent(COMPANY_INFO.email)}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify({
-            _subject: `New Quote Request: ${form.service || 'Borewell Inquiry'} - ${form.name.trim()}`,
-            _template: 'table',
-            _captcha: 'false',
-            'Customer Name': form.name.trim(),
-            'Phone Number': form.phone.trim(),
-            'Site Location': form.location.trim() || 'Not specified',
-            'Service Needed': form.service || 'Not specified',
-            'Project Details': form.message.trim() || 'Not specified',
-          }),
-        }
-      )
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: '6a53ac02-ccca-456b-8adb-52988f5a105d',
+          subject: `New Quote Request: ${form.service || 'Borewell Inquiry'} - ${form.name.trim()}`,
+          from_name: 'Amidhara Borewell Website',
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          location: form.location.trim() || 'Not specified',
+          service: form.service || 'Not specified',
+          message: form.message.trim() || 'Not specified',
+        }),
+      })
 
       const data = await response.json().catch(() => ({}))
-      if (!response.ok || (data.success !== 'true' && data.success !== true)) {
+      if (!response.ok || !data.success) {
         throw new Error(data.message || 'Unable to send request right now.')
       }
 
