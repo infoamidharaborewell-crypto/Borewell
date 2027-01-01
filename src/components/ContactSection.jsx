@@ -253,6 +253,8 @@ export default function ContactSection() {
   const mapContainerRef = useRef(null)
   const [loadMap, setLoadMap] = useState(false)
   const [form, setForm] = useState(INITIAL_FORM)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [phoneTime, setPhoneTime] = useState(() => formatStatusTime())
 
@@ -287,10 +289,49 @@ export default function ContactSection() {
     setForm((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim() || !form.phone.trim()) return
-    setSubmitted(true)
+    if (submitting || !form.name.trim() || !form.phone.trim()) return
+
+    setSubmitting(true)
+    setSubmitError('')
+
+    try {
+      const response = await fetch(
+        `https://formsubmit.co/ajax/${encodeURIComponent(COMPANY_INFO.email)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            _subject: `New Quote Request: ${form.service || 'Borewell Inquiry'} - ${form.name.trim()}`,
+            _template: 'table',
+            _captcha: 'false',
+            'Customer Name': form.name.trim(),
+            'Phone Number': form.phone.trim(),
+            'Site Location': form.location.trim() || 'Not specified',
+            'Service Needed': form.service || 'Not specified',
+            'Project Details': form.message.trim() || 'Not specified',
+          }),
+        }
+      )
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || (data.success !== 'true' && data.success !== true)) {
+        throw new Error(data.message || 'Unable to send request right now.')
+      }
+
+      setSubmitted(true)
+    } catch (err) {
+      setSubmitError(
+        err?.message ||
+          `Could not send request. Please call ${COMPANY_INFO.phone} or email ${COMPANY_INFO.email}.`
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -497,6 +538,7 @@ export default function ContactSection() {
                             id="name"
                             name="name"
                             type="text"
+                            autoComplete="name"
                             required
                             value={form.name}
                             onChange={handleChange}
@@ -513,6 +555,7 @@ export default function ContactSection() {
                             id="phone"
                             name="phone"
                             type="tel"
+                            autoComplete="tel"
                             required
                             value={form.phone}
                             onChange={handleChange}
@@ -529,6 +572,7 @@ export default function ContactSection() {
                             id="location"
                             name="location"
                             type="text"
+                            autoComplete="address-level2"
                             value={form.location}
                             onChange={handleChange}
                             placeholder=" "
@@ -590,13 +634,23 @@ export default function ContactSection() {
                           </label>
                         </div>
 
+                        {submitError && (
+                          <p
+                            role="alert"
+                            className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-300"
+                          >
+                            {submitError}
+                          </p>
+                        )}
+
                         <motion.button
                           type="submit"
-                          whileHover={{ scale: 1.01 }}
-                          whileTap={{ scale: 0.99 }}
-                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3.5 text-sm font-bold tracking-wide text-white uppercase shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-blue-500 sm:py-4"
+                          disabled={submitting}
+                          whileHover={submitting ? undefined : { scale: 1.01 }}
+                          whileTap={submitting ? undefined : { scale: 0.99 }}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3.5 text-sm font-bold tracking-wide text-white uppercase shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:py-4"
                         >
-                          <span>Send Request</span>
+                          <span>{submitting ? 'Sending...' : 'Send Request'}</span>
                           <Send className="h-4 w-4" />
                         </motion.button>
                       </form>
